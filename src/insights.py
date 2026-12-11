@@ -1,24 +1,9 @@
-"""Turn health.db into a short written insight using an OpenRouter model.
-
-Usage: make insights
-"""
+"""Load health.db as a DataFrame and compute week-over-month stats (used by the dashboard and chat tools)."""
 
 import datetime as dt
-import json
-import os
-import pathlib
 import sqlite3
 
 import pandas as pd
-import requests
-
-PROMPT = """You are a friendly, evidence-minded health coach. Below are my wearable stats as JSON:
-for each metric, the average over the last 7 complete days vs the 30 days before, and % change.
-Write a short markdown report:
-1. **What changed** - the 3 most meaningful changes, with numbers.
-2. **Worth noticing** - patterns across metrics (e.g. sleep vs resting HR / HRV).
-3. **Try this week** - 1-2 concrete, small suggestions.
-Ignore metrics with too little data. Be concise. This is not medical advice; say so in one short line at the end."""
 
 
 def load(db="health.db"):
@@ -56,38 +41,3 @@ def summarize(df, today=None):
         b["shift_hours"] = None if b["prior_30d_avg"] is None else round(b["last_7d_avg"] - b["prior_30d_avg"], 2)
         b["std_hours_last_7d"] = round(last["bedtime_hour"].std(), 2)  # spread = schedule consistency
     return out
-
-
-def write_insight(summary):
-    key = os.environ.get("OPENROUTER_API_KEY")
-    if not key:
-        raise RuntimeError("OPENROUTER_API_KEY is not set: copy .env.example to .env and add your key.")
-    r = requests.post(
-        "https://openrouter.ai/api/v1/chat/completions",
-        headers={"Authorization": f"Bearer {key}"},
-        json={
-            "model": os.environ.get("OPENROUTER_MODEL", "openrouter/free"),
-            "messages": [{"role": "system", "content": PROMPT}, {"role": "user", "content": json.dumps(summary)}],
-        },
-        timeout=120,
-    )
-    if not r.ok:
-        raise RuntimeError(f"OpenRouter error {r.status_code}: {r.text[:300]}")
-    return r.json()["choices"][0]["message"]["content"]
-
-
-def save(text, folder="insights"):
-    path = pathlib.Path(folder) / f"{dt.date.today()}.md"
-    path.parent.mkdir(exist_ok=True)
-    path.write_text(text)
-    return path
-
-
-def latest(folder="insights"):
-    files = sorted(pathlib.Path(folder).glob("*.md"))
-    return (files[-1].stem, files[-1].read_text()) if files else (None, None)
-
-
-if __name__ == "__main__":
-    text = write_insight(summarize(load()))
-    print(text, f"\n\nSaved to {save(text)}")

@@ -1,20 +1,37 @@
 # Health AI Coach
 
-Pull your own data from the [Google Health API](https://developers.google.com/health) into a local SQLite file, see your trends, and get a short weekly write-up from a free LLM via [OpenRouter](https://openrouter.ai).
+Pull your own data from the [Google Health API](https://developers.google.com/health) into a local SQLite file, see your trends, and chat with an AI coach about them, using a free LLM via [OpenRouter](https://openrouter.ai).
 
-Everything runs on your machine. Only aggregated weekly stats (no raw data) are sent to the LLM.
+Your data stays in a local file. The LLM only sees the daily values and stats it requests through tools to answer your question; nothing minute-by-minute.
 
 ## Motivation
 
 **Google's own AI health coach costs about $9.99 per month, and it isn't available in Nepal at all because of strict geographic IP fencing. I still wanted AI insights from my Fitbit data, so I built this project: it uses the official Google Health API and a free LLM instead.**
 
 ![Headline metrics](docs/dashboard-metrics.png)
-![AI-written insight](docs/ai-insight.png)
 ![Trend charts](docs/trends.png)
 
 ## What it tracks
 
 Steps, distance, calories, active minutes, active zone minutes, heart rate, resting heart rate, HRV, weight, and sleep (asleep/awake/deep/REM/light minutes, bedtime).
+
+## Chat with your coach
+
+Ask questions like *"How did my sleep change this week?"* or *"Does exercise affect my HRV the next day?"*. Or click one of the starter questions. The model answers by calling tools over your data.
+
+![Chatting with the coach](docs/coach-chat.png)
+
+Tools available to the model:
+
+| Tool | Returns |
+| --- | --- |
+| `list_metrics` | Available metrics and their date ranges |
+| `get_daily` | Daily values for chosen metrics and dates |
+| `period_stats` | Mean / min / max per metric for a date range |
+| `correlation` | How two metrics move together, with an optional day lag |
+| `weekly_summary` | Last 7 days vs the 30 before, with % change |
+
+Adding a tool is one Python function plus a short schema entry in `src/chat.py`.
 
 ## Setup
 
@@ -41,7 +58,7 @@ make auth      # opens Google sign-in; click "Continue" on the unverified-app wa
 make sync      # first run backfills 120 days into health.db
 ```
 
-### 3. Insights (optional)
+### 3. Chat (optional)
 
 ```bash
 cp .env.example .env   # then paste your key from https://openrouter.ai/keys
@@ -61,7 +78,6 @@ make           # dashboard at http://localhost:8501
 | --- | --- |
 | `make` / `make run` | Start the dashboard |
 | `make sync` | Fetch new data (from 3 days before the newest stored day) |
-| `make insights` | Write an insight to the terminal and `insights/` |
 | `make auth` | Sign in again |
 | `make test` | Self-checks |
 | `make lint` | Ruff format + lint |
@@ -79,7 +95,8 @@ make           # dashboard at http://localhost:8501
 | --- | --- |
 | `src/auth.py` | One-time OAuth sign-in → `token.json` |
 | `src/sync.py` | Google Health API → `health.db` (one `daily(date, metric, value, source)` table) |
-| `src/insights.py` | 7-day vs prior-30-day stats → LLM write-up |
+| `src/insights.py` | Loads `health.db`; 7-day vs prior-30-day stats |
+| `src/chat.py` | Chat agent: OpenRouter tool-calling loop + data tools |
 | `src/app.py` | Streamlit dashboard |
 
 ## License
