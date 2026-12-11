@@ -1,0 +1,8 @@
+client_secret*.json
+token.json
+health.db
+.venv/
+__pycache__/
+.env
+insights/
+.ruff_cache/
